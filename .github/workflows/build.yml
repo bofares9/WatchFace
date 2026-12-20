@@ -4,36 +4,42 @@ name: FaceStudio iOS Build
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    paths:
+      - "FaceStudio-Project.zip"
+      - ".github/workflows/build.yml"
 
 jobs:
   build:
-    name: Build FaceStudio
+    name: Generate and Build FaceStudio
     runs-on: macos-15
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Verify Project Archive
         run: |
-          xcodebuild -version
+          test -f FaceStudio-Project.zip
+          unzip -t FaceStudio-Project.zip
 
-      - name: Detect Xcode Project
-        id: project
+      - name: Extract Project
         run: |
-          PROJECT=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
-          if [ -z "$PROJECT" ]; then
-            echo "No Xcode project found."
-            exit 1
-          fi
-          echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
+          mkdir -p extracted
+          unzip -q FaceStudio-Project.zip -d extracted
+          test -f extracted/project.yml
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: extracted
+        run: xcodegen generate --spec project.yml
 
       - name: Build FaceStudio
+        working-directory: extracted
         run: |
           xcodebuild \
-            -project "${{ steps.project.outputs.project }}" \
+            -project FaceStudio.xcodeproj \
             -scheme FaceStudio \
             -configuration Release \
             -sdk iphoneos \
@@ -45,6 +51,6 @@ jobs:
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FaceStudio-iOS-Build
-          path: build/DerivedData/Build/Products/Release-iphoneos/
+          name: FaceStudio-iOS-App
+          path: extracted/build/DerivedData/Build/Products/Release-iphoneos/FaceStudio.app
           if-no-files-found: error
