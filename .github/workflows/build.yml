@@ -10,7 +10,7 @@ on:
 
 jobs:
   build:
-    name: Generate and Build FaceStudio
+    name: Build FaceStudio IPA
     runs-on: macos-15
 
     steps:
@@ -33,7 +33,8 @@ jobs:
 
       - name: Generate Xcode Project
         working-directory: extracted
-        run: xcodegen generate --spec project.yml
+        run: |
+          xcodegen generate --spec project.yml
 
       - name: Build FaceStudio
         working-directory: extracted
@@ -48,9 +49,25 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Upload Build Artifact
+      - name: Package IPA
+        run: |
+          APP_PATH="extracted/build/DerivedData/Build/Products/Release-iphoneos/FaceStudio.app"
+
+          test -d "$APP_PATH"
+
+          mkdir -p package/Payload
+
+          cp -R "$APP_PATH" package/Payload/FaceStudio.app
+
+          cd package
+
+          zip -qry "$GITHUB_WORKSPACE/FaceStudio.ipa" Payload
+
+          test -s "$GITHUB_WORKSPACE/FaceStudio.ipa"
+
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FaceStudio-iOS-App
-          path: extracted/build/DerivedData/Build/Products/Release-iphoneos/FaceStudio.app
+          name: FaceStudio-IPA
+          path: FaceStudio.ipa
           if-no-files-found: error
